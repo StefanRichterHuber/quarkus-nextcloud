@@ -27,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudUserService;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudDevEventStore.Entry;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudDevEventStore.EventSnapshot;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudEventTracker.CredentialSource;
@@ -38,7 +39,6 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.events.impl.NextcloudWe
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent.Event;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.InjectableInstance;
 import io.smallrye.common.annotation.Blocking;
@@ -470,7 +470,7 @@ public class NextcloudDevUIJsonRpcService {
         // Run as the user, so the app password is created for it
         return CompletableFuture
                 .supplyAsync(() -> userService.getAppPassword(REPLAY_APP_PASSWORD_NAME),
-                        new CredentialsAwareRequestScopedExecutor(executorService, login))
+                        NextcloudCredentialsContext.executor(executorService, login))
                 .get(30, TimeUnit.SECONDS);
     }
 

@@ -17,10 +17,10 @@ import org.junit.jupiter.api.Test;
 import io.github.stefanrichterhuber.nextcloudlib.profiles.AppPasswordTestProfile;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudUserService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudAuthProvider;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUser;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials.Mode;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
@@ -61,7 +61,7 @@ public class NextcloudUserInfoTest {
                 Mode.APP_PASSWORD);
 
         // Check if user works and can do requests
-        final Executor exec = new CredentialsAwareRequestScopedExecutor(Executors.newFixedThreadPool(4), creds);
+        final Executor exec = NextcloudCredentialsContext.executor(Executors.newFixedThreadPool(4), creds);
         final CompletableFuture<Boolean> testUserResult = CompletableFuture.supplyAsync(() -> {
 
             if (!authProvider.getUser().equals(creds.loginName())) {
@@ -99,7 +99,7 @@ public class NextcloudUserInfoTest {
         assertNotNull(creds);
         assertEquals(user, creds.loginName());
         // Check if the app password can be used
-        final Executor exec = new CredentialsAwareRequestScopedExecutor(Executors.newFixedThreadPool(4), creds);
+        final Executor exec = NextcloudCredentialsContext.executor(Executors.newFixedThreadPool(4), creds);
         final CompletableFuture<Boolean> result = CompletableFuture.supplyAsync(() -> {
 
             if (!authProvider.getUser().equals(creds.loginName())) {
@@ -134,7 +134,7 @@ public class NextcloudUserInfoTest {
 
         // Check if the app password can be used
         {
-            final Executor exec = new CredentialsAwareRequestScopedExecutor(Executors.newFixedThreadPool(4), creds);
+            final Executor exec = NextcloudCredentialsContext.executor(Executors.newFixedThreadPool(4), creds);
             final CompletableFuture<Boolean> result = CompletableFuture.supplyAsync(() -> {
 
                 if (!authProvider.getCredentials().equals(creds)) {
@@ -159,7 +159,7 @@ public class NextcloudUserInfoTest {
 
         // Check if the rotated app password can be used
         {
-            final Executor exec = new CredentialsAwareRequestScopedExecutor(Executors.newFixedThreadPool(4),
+            final Executor exec = NextcloudCredentialsContext.executor(Executors.newFixedThreadPool(4),
                     rotatedCreds);
             final CompletableFuture<Boolean> result = CompletableFuture.supplyAsync(() -> {
 

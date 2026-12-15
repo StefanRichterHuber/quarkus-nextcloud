@@ -22,11 +22,9 @@ import jakarta.inject.Inject;
  * Registered as a {@link DefaultBean} with a priority 1000 above the standard
  * config-based provider, so it wins the CDI resolution when ExApp mode is
  * active.
- * User and server properties are mutable so that per-request credentials
- * injected
- * by
- * {@link io.github.stefanrichterhuber.nextcloudlib.runtime.exapp.impl.NextcloudExAppAuthHandler}
- * can override the defaults.
+ * Requests of the AppAPI run with the credentials of the requesting user,
+ * bound by
+ * {@link io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext}.
  */
 @Reserve
 @RequestScoped
@@ -48,10 +46,6 @@ public class ExAppNextcloudAuthProvider implements NextcloudAuthProvider {
     @ConfigProperty(name = "nextcloud.user")
     Optional<String> user;
 
-    @Override
-    public void setCredentials(NextcloudUserCredentials creds) {
-        this.creds = creds;
-    }
 
     @Override
     public NextcloudUserCredentials getCredentials() {

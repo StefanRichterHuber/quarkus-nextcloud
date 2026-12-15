@@ -32,6 +32,7 @@ A Quarkus extension for building applications that interact with Nextcloud. Zero
     * [Global Configuration](#global-configuration)
     * [Authentication](#authentication)
       * [OIDC support](#oidc-support)
+      * [Running code with other credentials](#running-code-with-other-credentials)
     * [CDI Services](#cdi-services)
     * [Nextcloud Container as Dev Service](#nextcloud-container-as-dev-service)
     * [Nextcloud Webhook Events](#nextcloud-webhook-events)
@@ -76,6 +77,12 @@ Version 4.x requires Quarkus 4. Keep using 3.x with Quarkus 3.
   `null`.
 * **Apache Tika 4**: the extension depends on `tika-encoding-detector-icu4j` instead of
   `tika-parser-text-module`. Add the latter to your project if you used it transitively.
+* **Running code with other credentials**: `CredentialsAwareRequestScopedExecutor`, `RequestScopedExecutor` and the
+  injectable executors of `CredentialsAwareRequestScopedExecutorProvider` are replaced by
+  `NextcloudCredentialsContext` (see [Running code with other credentials](#running-code-with-other-credentials)):
+  `new CredentialsAwareRequestScopedExecutor(pool, creds)` becomes `NextcloudCredentialsContext.executor(pool, creds)`.
+* **`NextcloudAuthProvider.setCredentials` is removed**: providers only supply the default credentials. Remove the
+  method from your own implementations and bind credentials with `NextcloudCredentialsContext` instead.
 
 ## Quick Start
 
@@ -157,6 +164,28 @@ Nextcloud dev services supports OIDC (enabled by property `nextcloud.dev-service
 * Installs Nextcloud OIDC Identity Provider (app `oidc`) and configures a client (IDP server URL, client ID and secret published as config properties `quarkus.oidc.auth-server-url`, `quarkus.oidc.client-id` and `quarkus.oidc.credentials.secret`). Set token expiry to 3600s (1h) to have plenty of time for automated tests
 * Installs Nextcloud OIDC App (app `user_oidc`) for authentication and configure the client created before. Enable config items `user_oidc.oidc_provider_bearer_validation` and `user_oidc.httpclient.allowselfsigned` to allow API access with bearer tokens.
 * Calls the Nextcloud OIDC Identity Provider and obtains an access token and publishes it as config properties `nextcloud.token` and `nextcloud.admin-token`
+
+#### Running code with other credentials
+
+`NextcloudCredentialsContext` runs code with given credentials, e.g. on behalf of the user who triggered a webhook
+event. Within the call, every `NextcloudAuthProvider` (including your own ones) returns the given credentials instead
+of its own ones, so all Nextcloud services act with them. Each call runs in a new request context.
+
+```java
+// User credentials, optionally followed by admin credentials
+NextcloudCredentialsContext.runAs(credentials, () -> files.listFiles("/"));
+List<NextcloudFile> result = NextcloudCredentialsContext.callAs(credentials, () -> files.listFiles("/"));
+
+// Executor running each task in a new request context with the given credentials,
+// e.g. to keep the credentials of the current user for a background job
+Executor executor = NextcloudCredentialsContext.executor(managedExecutor, authProvider.getCredentials());
+```
+
+Event handlers requesting an auth token (`@OnNextcloudEvent(requestAuthToken = true)`) already run with the
+credentials of the event. The credentials are propagated by
+[context propagation](https://quarkus.io/guides/context-propagation) to tasks of a `ManagedExecutor` and to Mutiny
+pipelines, but the request context of the call is not usable anymore once the call ended. Run asynchronous work on
+an executor created within the call with `NextcloudCredentialsContext.executor(managedExecutor)` instead.
 
 ### CDI Services
 

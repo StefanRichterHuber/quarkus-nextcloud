@@ -1,9 +1,8 @@
 package io.github.stefanrichterhuber.nextcloudlib.runtime.events;
 
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent.Event;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.RequestScopedExecutor;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
 
 /**
@@ -13,9 +12,9 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCre
  * instance
  * <p>
  * Since this dispatcher is called in the hot event loop of vertx, no expensive
- * operations are allowed. Just delegate to another thread using
- * {@link RequestScopedExecutor} or
- * {@link CredentialsAwareRequestScopedExecutor}
+ * operations are allowed. Just delegate to another thread, e.g. using
+ * {@link NextcloudCredentialsContext#executor(java.util.concurrent.Executor, NextcloudUserCredentials)}
+ * to run the handler with the credentials of the event
  * </p>
  *
  * <p>

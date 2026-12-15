@@ -44,6 +44,11 @@
             <artifactId>quarkus-smallrye-fault-tolerance</artifactId>
         </dependency>
         <dependency>
+            <!-- Propagates the Nextcloud credentials binding (NextcloudCredentialsContext) -->
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-smallrye-context-propagation</artifactId>
+        </dependency>
+        <dependency>
             <!-- Since Quarkus 4 quarkus-devservices-deployment is a regular extension and requires its
             runtime counterpart -->
             <groupId>io.quarkus</groupId>

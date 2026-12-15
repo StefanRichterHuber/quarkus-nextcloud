@@ -6,7 +6,6 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudAuthProvider;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
 
 /**
  * Marks a CDI bean method as a Nextcloud webhook event handler.
@@ -41,27 +40,23 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCre
  * {@link NextcloudEventDispatcher}.
  * </p>
  * <p>
- * <strong>Note:</strong> The request context &ndash; and with it the
- * request-scoped {@link NextcloudAuthProvider} holding the credentials of the
- * event &ndash; is only active while the annotated method itself runs.
- * Asynchronous continuations run outside of this request context, so
- * request-scoped beans are not available there. Read everything required
- * (e.g. {@link NextcloudAuthProvider#getCredentials()}) before going
- * asynchronous and pass it on explicitly, or use context propagation.
- * </p>
- * <p>
- * To use the Nextcloud services with the event credentials within asynchronous
- * code, run it on a
- * {@link io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor}.
- * It starts a new request context for each task and passes the given
- * credentials into its {@link NextcloudAuthProvider}:
+ * <strong>Note:</strong> The handler method runs in a new request context
+ * with the credentials of the event (if requested, see
+ * {@link #requestAuthToken()}) bound by
+ * {@link io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext}.
+ * The request context ends when the method returns, so asynchronous
+ * continuations must not rely on it. Run them on an executor created with
+ * {@link io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext#executor(java.util.concurrent.Executor)}
+ * within the handler: it starts a request context for each task, which acts
+ * with the event credentials:
  * </p>
  *
  * <pre>{@code
+ * @Inject
+ * ManagedExecutor managedExecutor;
+ *
  * public CompletionStage<Void> onFileCreated(NextcloudEvent<?> event) {
- *     // Capture the credentials while the request context is still active
- *     final NextcloudUserCredentials credentials = authProvider.getCredentials();
- *     final Executor executor = new CredentialsAwareRequestScopedExecutor(managedExecutor, credentials);
+ *     final Executor executor = NextcloudCredentialsContext.executor(managedExecutor);
  *     // All Nextcloud services called within process() act with the event credentials
  *     return CompletableFuture.runAsync(() -> process(event), executor);
  * }
@@ -85,10 +80,10 @@ public @interface OnNextcloudEvent {
 
     /**
      * When {@code true}, a temporary auth token for the triggering user is
-     * created by Nextcloud before the handler is invoked. When provided, it is
-     * injected into the current {@link NextcloudAuthProvider} using
-     * {@link NextcloudAuthProvider#setCredentials(NextcloudUserCredentials)}
-     * by the default {@link NextcloudEventDispatcher} implementation.
+     * created by Nextcloud before the handler is invoked. When provided, the
+     * default {@link NextcloudEventDispatcher} implementation runs the handler
+     * with it, so every {@link NextcloudAuthProvider} returns it (see
+     * {@link io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext}).
      * See the class documentation on when the token may be deleted again and on
      * the availability of the credentials within asynchronous handlers.
      *

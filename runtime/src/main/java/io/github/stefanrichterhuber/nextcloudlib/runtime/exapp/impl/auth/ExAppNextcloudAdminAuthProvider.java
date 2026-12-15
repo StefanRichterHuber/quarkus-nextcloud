@@ -39,10 +39,6 @@ public class ExAppNextcloudAdminAuthProvider implements NextcloudAuthProvider {
     @ConfigProperty(name = "nextcloud.url")
     Optional<String> serverUrl;
 
-    @Override
-    public void setCredentials(NextcloudUserCredentials creds) {
-        this.creds = creds;
-    }
 
     @Override
     public NextcloudUserCredentials getCredentials() {

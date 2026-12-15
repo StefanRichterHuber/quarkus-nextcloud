@@ -98,9 +98,5 @@ public class ConfiguredNextcloudAuthProvider implements NextcloudAuthProvider {
 
     }
 
-    @Override
-    public void setCredentials(NextcloudUserCredentials creds) {
-        this.creds = creds;
-    }
 
 }

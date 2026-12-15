@@ -9,12 +9,11 @@ import java.util.concurrent.TimeUnit;
 import org.jboss.logging.Logger;
 
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudUserService;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.events.NextcloudEventDispatcher;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent.Event;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.RequestScopedExecutor;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Reserve;
@@ -24,7 +23,7 @@ import jakarta.inject.Inject;
  * Determines the correct invoker and dispatches the event handling using the
  * {@link #scheduledExecutorService}
  * <p>
- * Annotated with {@link DefaultBean} so applications can provide their own
+ * Annotated with {@link Reserve} so applications can provide their own
  * alternative implementation without needing to {@code @Specializes} this one.
  */
 @ApplicationScoped
@@ -70,11 +69,9 @@ public class DefaultNextcloudEventDispatcher implements NextcloudEventDispatcher
      */
     public CompletableFuture<Void> dispatchTracked(String handlerId, NextcloudEvent<? extends Event> event,
             NextcloudUserCredentials credentials, boolean cleanupToken, Runnable onTokenRevoked) {
-        final boolean tokenProvided = credentials != null;
-        final Executor executor = tokenProvided
-                ? new CredentialsAwareRequestScopedExecutor(scheduledExecutorService,
-                        credentials)
-                : new RequestScopedExecutor(scheduledExecutorService);
+        // Each task runs in a new request context, with the credentials of the event
+        // if provided. They are propagated to asynchronous continuations of the handler
+        final Executor executor = NextcloudCredentialsContext.executor(scheduledExecutorService, credentials);
 
         final NextcloudEventInvoker invoker = handlerId != null
                 ? this.registrationService.getEventHandlerById(handlerId)

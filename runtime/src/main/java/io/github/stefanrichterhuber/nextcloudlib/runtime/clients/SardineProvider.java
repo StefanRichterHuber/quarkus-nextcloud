@@ -1,5 +1,7 @@
 package io.github.stefanrichterhuber.nextcloudlib.runtime.clients;
 
+import java.io.IOException;
+
 import com.github.sardine.Sardine;
 
 import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudAdmin;
@@ -9,6 +11,7 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.exapp.NextcloudExappApp
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
 import jakarta.enterprise.inject.Reserve;
 import jakarta.inject.Inject;
@@ -40,6 +43,21 @@ public class SardineProvider {
     @Priority(0)
     public Sardine getSardineAdminInstance() {
         return buildSardine(adminAuth);
+    }
+
+    /**
+     * Closes the HTTP client of the Sardine instance when its request context ends
+     */
+    void closeSardineInstance(@Disposes Sardine sardine) throws IOException {
+        sardine.shutdown();
+    }
+
+    /**
+     * Closes the HTTP client of the admin Sardine instance when its request
+     * context ends
+     */
+    void closeSardineAdminInstance(@Disposes @NextcloudAdmin Sardine sardine) throws IOException {
+        sardine.shutdown();
     }
 
     /**

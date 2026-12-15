@@ -4,17 +4,17 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCre
 
 /**
  * CDI Beans implementing this interface are used to provide location of the
- * nextcloud server and credentials for the current nextcloud user
+ * nextcloud server and credentials for the current nextcloud user. Beans with
+ * the {@link NextcloudAdmin} qualifier provide credentials with admin
+ * privileges.
+ * <p>
+ * Implementations only provide the credentials to use by default. Within
+ * {@link NextcloudCredentialsContext#runAs} (e.g. for webhook events with an
+ * auth token) the bound credentials are returned instead.
+ * </p>
  */
 public interface NextcloudAuthProvider {
     public static final int STANDARD_PRIORITY = 1000;
-
-    /**
-     * Configures this NextcloudAuthProvider from {@link NextcloudUserCredentials}
-     * 
-     * @param creds If null, user, password and server is set to null
-     */
-    void setCredentials(NextcloudUserCredentials creds);
 
     /**
      * Returns the {@link NextcloudUserCredentials} for the current user

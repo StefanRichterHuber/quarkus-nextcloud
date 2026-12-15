@@ -22,13 +22,13 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudFileService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudSystemTagService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudUserService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudAuthProvider;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.events.FilterExpression;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.events.PHPMongoQueryParser.CompiledFilter;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudFile;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.SystemTag;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.POST;
@@ -93,7 +93,7 @@ public class EventScenarios {
         try {
             final String userOfToken = CompletableFuture
                     .supplyAsync(() -> userService.getCurrentUserInfo().id(),
-                            new CredentialsAwareRequestScopedExecutor(pool, credentials))
+                            NextcloudCredentialsContext.executor(pool, credentials))
                     .join();
             Check.equal(user, userOfToken, "User of the event token");
         } finally {

@@ -26,9 +26,9 @@ import io.github.stefanrichterhuber.nextcloudlib.profiles.EventHandlerWithEpheme
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudFileService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudUserService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudAuthProvider;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
@@ -143,7 +143,7 @@ public class EphemeralTokenDeleteTest {
                 } catch (Exception e) {
                     return false;
                 }
-            }, new CredentialsAwareRequestScopedExecutor(pool, credentials)).join();
+            }, NextcloudCredentialsContext.executor(pool, credentials)).join();
         } finally {
             pool.shutdown();
         }

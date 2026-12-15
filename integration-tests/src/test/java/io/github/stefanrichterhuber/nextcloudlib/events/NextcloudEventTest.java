@@ -20,6 +20,7 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudFileService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudSystemTagService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudUserService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudAuthProvider;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudEventTracker;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudExAppStateTracker;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NoopNextcloudEventTracker;
@@ -29,7 +30,6 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudFile;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUser;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.SystemTag;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -150,7 +150,7 @@ public class NextcloudEventTest {
      *         current user info, false otherwise
      */
     private boolean testCredentials(NextcloudUserCredentials credentials) {
-        final Executor executor = new CredentialsAwareRequestScopedExecutor(Executors.newFixedThreadPool(1),
+        final Executor executor = NextcloudCredentialsContext.executor(Executors.newFixedThreadPool(1),
                 credentials);
         final CompletableFuture<Boolean> result = CompletableFuture.supplyAsync(() -> {
             if (!authProvider.getCredentials().equals(credentials)) {

@@ -5,11 +5,11 @@ import java.util.Objects;
 import org.eclipse.microprofile.context.ManagedExecutor;
 import org.jboss.resteasy.reactive.RestResponse.StatusCode;
 
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudExAppStateTracker;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.exapp.ExAppDisabledEvent;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.exapp.ExAppEnabledEvent;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -56,7 +56,7 @@ public class NextcloudExAppEnabledHandler implements io.vertx.core.Handler<Routi
         final String enabled = event.request().getParam("enabled");
         stateTracker.enabled(Objects.equals(enabled, "1"));
 
-        new CredentialsAwareRequestScopedExecutor(executorService, credentials).execute(() -> {
+        NextcloudCredentialsContext.executor(executorService, credentials).execute(() -> {
             if (Objects.equals(enabled, "1")) {
                 ev.fire(new ExAppEnabledEvent());
             } else {

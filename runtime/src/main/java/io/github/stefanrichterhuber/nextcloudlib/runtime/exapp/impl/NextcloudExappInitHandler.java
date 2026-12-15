@@ -7,13 +7,13 @@ import java.util.concurrent.ScheduledExecutorService;
 import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.RestResponse.StatusCode;
 
-import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudExAppStateTracker;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudAuthProvider;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudExAppStateTracker;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.exapp.ExAppApiRestClient;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.exapp.ExAppApiRestClient.AppInitProgress;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.exapp.NextcloudExAppInitProgress;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
-import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutor;
 import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.inject.Instance;
@@ -89,7 +89,7 @@ public class NextcloudExappInitHandler implements io.vertx.core.Handler<RoutingC
         final NextcloudExAppInitProgress stateProvider = stateProviderInstance.get();
         final ExAppApiRestClient client = getClient();
         final NextcloudUserCredentials credentials = event.get(NextcloudExAppAuthHandler.PROPERTY_CREDENTIALS);
-        final Executor exec = new CredentialsAwareRequestScopedExecutor(executorService, credentials);
+        final Executor exec = NextcloudCredentialsContext.executor(executorService, credentials);
 
         // There is an NextcloudInitStateProvider, subscribe to the provided state
         stateProvider.getInitProgressReporter().subscribe().with(

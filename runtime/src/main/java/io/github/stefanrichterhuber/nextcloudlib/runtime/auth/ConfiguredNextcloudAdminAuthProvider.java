@@ -103,9 +103,5 @@ public class ConfiguredNextcloudAdminAuthProvider implements NextcloudAuthProvid
         return creds;
     }
 
-    @Override
-    public void setCredentials(NextcloudUserCredentials creds) {
-        this.creds = creds;
-    }
 
 }
