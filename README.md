@@ -26,6 +26,7 @@ A Quarkus extension for building applications that interact with Nextcloud. Zero
 * [Quarkus Nextcloud Extension](#quarkus-nextcloud-extension)
   * [Table of Contents](#table-of-contents)
   * [How to use](#how-to-use)
+  * [Breaking changes in 4.0](#breaking-changes-in-40)
   * [Quick Start](#quick-start)
   * [Features](#features)
     * [Global Configuration](#global-configuration)
@@ -58,6 +59,23 @@ Add the following Maven dependency to your `pom.xml`. Replace `[current version]
     <version>[current version]</version>
 </dependency>
 ```
+
+## Breaking changes in 4.0
+
+Version 4.x requires Quarkus 4. Keep using 3.x with Quarkus 3.
+
+* **Jackson 3**: Jackson types in the public models come from `tools.jackson.*` now, e.g. the `JsonNode`s
+  in `NextcloudUser.additionalMail()` or the `userIds` of `NextcloudEvent`. The annotations remain in
+  `com.fasterxml.jackson.annotation`.
+* **Default beans**: the beans the extension provides as defaults (auth providers, event dispatcher, `Sardine`, …)
+  are annotated with `@jakarta.enterprise.inject.Reserve` instead of `@DefaultBean`. A regular bean of your
+  application still replaces them. If your own beans use `@DefaultBean`, switch them to `@Reserve`, since
+  Quarkus 4 deprecates `@DefaultBean` for removal.
+* **OCS error responses**: Nextcloud sends `"data": []` with failed OCS requests. The payload is now `null`
+  instead of failing with a deserialization error, so for example `NextcloudUserService.getUserInfo` returns
+  `null`.
+* **Apache Tika 4**: the extension depends on `tika-encoding-detector-icu4j` instead of
+  `tika-parser-text-module`. Add the latter to your project if you used it transitively.
 
 ## Quick Start
 
