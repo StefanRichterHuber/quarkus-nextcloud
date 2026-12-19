@@ -23,17 +23,20 @@ public class ExAppSmokeIT {
     }
 
     @Test
-    public void uploadListDownload() {
+    public void uploadListDownload() throws Exception {
+        Scenarios.awaitExAppRegistered();
         Scenarios.run("/native/files/upload-list-download");
     }
 
     @Test
-    public void search() {
+    public void search() throws Exception {
+        Scenarios.awaitExAppRegistered();
         Scenarios.run("/native/files/search");
     }
 
     @Test
-    public void calendar() {
+    public void calendar() throws Exception {
+        Scenarios.awaitExAppRegistered();
         Scenarios.run("/native/pim/calendar");
     }
 }

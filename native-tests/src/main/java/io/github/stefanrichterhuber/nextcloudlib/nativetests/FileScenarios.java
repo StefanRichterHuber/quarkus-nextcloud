@@ -30,6 +30,15 @@ public class FileScenarios {
     NextcloudFileService service;
 
     /**
+     * Minimal authenticated request, to check if Nextcloud accepts the credentials
+     */
+    @POST
+    @Path("/access")
+    public void access() throws Exception {
+        service.listFiles("/", 0);
+    }
+
+    /**
      * Upload, PROPFIND (list, get) and download of a file
      */
     @POST
