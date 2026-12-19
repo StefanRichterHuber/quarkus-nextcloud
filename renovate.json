@@ -6,10 +6,17 @@
   ],
   "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
+  "baseBranchPatterns": ["main", "3.x"],
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true
+    },
+    {
+      "description": "3.x stays on Quarkus 3",
+      "matchBaseBranches": ["3.x"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }

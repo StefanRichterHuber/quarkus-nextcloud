@@ -61,6 +61,13 @@ Add the following Maven dependency to your `pom.xml`. Replace `[current version]
 </dependency>
 ```
 
+Select the version matching your Quarkus version:
+
+| Version | Quarkus | Branch |
+| --- | --- | --- |
+| 4.x | 4.x | [`main`](https://github.com/StefanRichterHuber/quarkus-nextcloud/tree/main) |
+| 3.x (fixes only) | 3.x | [`3.x`](https://github.com/StefanRichterHuber/quarkus-nextcloud/tree/3.x) |
+
 ## Breaking changes in 4.0
 
 Version 4.x requires Quarkus 4. Keep using 3.x with Quarkus 3.
