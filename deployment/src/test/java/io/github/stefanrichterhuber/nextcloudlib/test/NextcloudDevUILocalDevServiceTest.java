@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.function.Predicate;
 
 import org.jboss.shrinkwrap.api.ShrinkWrap;
@@ -47,6 +48,7 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final String OTHER_USER = "devui-user";
     private static final String OTHER_PASSWORD = "Dev-UI-Test-Passw0rd-2026";
+    private static final int MAX_REPLAY_RETRIES = 4;
 
     public NextcloudDevUILocalDevServiceTest() {
         super("nextcloudlib");
@@ -108,8 +110,7 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
         // again after the replay
         final String okId = ok.get("id").asString();
         awaitEvent(e -> e.get("id").asString().equals(okId) && e.get("tokenRevoked").asBoolean());
-        final JsonNode replay = executeJsonRPCMethod("replay",
-                Map.of("id", okId, "editedJson", "", "confirmed", false, "password", ""));
+        final JsonNode replay = retryReplay(() -> replay(okId, "", ""));
         Assertions.assertTrue(replay.get("success").asBoolean(), replay.toString());
         Assertions.assertEquals("TEMPORARY", replay.get("credentialSource").asString());
         final String replayId = replay.get("id").asString();
@@ -129,19 +130,16 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
         Assertions.assertEquals(OTHER_USER, other.get("triggerUser").asString());
         final String otherId = other.get("id").asString();
 
-        final JsonNode noPassword = executeJsonRPCMethod("replay",
-                Map.of("id", otherId, "editedJson", "", "confirmed", false, "password", ""));
+        final JsonNode noPassword = replay(otherId, "", "");
         Assertions.assertFalse(noPassword.get("success").asBoolean());
         Assertions.assertTrue(noPassword.get("passwordRequired").asBoolean(), noPassword.toString());
         Assertions.assertEquals(OTHER_USER, noPassword.get("user").asString());
 
-        final JsonNode wrongPassword = executeJsonRPCMethod("replay",
-                Map.of("id", otherId, "editedJson", "", "confirmed", false, "password", "wrong-password"));
+        final JsonNode wrongPassword = replay(otherId, "", "wrong-password");
         Assertions.assertFalse(wrongPassword.get("success").asBoolean());
         Assertions.assertTrue(wrongPassword.get("passwordRequired").asBoolean(), wrongPassword.toString());
 
-        final JsonNode withPassword = executeJsonRPCMethod("replay",
-                Map.of("id", otherId, "editedJson", "", "confirmed", false, "password", OTHER_PASSWORD));
+        final JsonNode withPassword = retryReplay(() -> replay(otherId, "", OTHER_PASSWORD));
         Assertions.assertTrue(withPassword.get("success").asBoolean(), withPassword.toString());
         Assertions.assertEquals("TEMPORARY", withPassword.get("credentialSource").asString());
         final String otherReplayId = withPassword.get("id").asString();
@@ -152,14 +150,20 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
         assertNoReplayAppPasswordLeft(OTHER_USER);
 
         // The entered password is kept for further replays
-        final JsonNode remembered = executeJsonRPCMethod("replay",
-                Map.of("id", otherId, "editedJson", "", "confirmed", false, "password", ""));
+        final JsonNode remembered = retryReplay(() -> {
+            final JsonNode result = replay(otherId, "", "");
+            if (isAppPasswordFailure(result)) {
+                // The password was forgotten: enter it again for the next attempt
+                retryReplay(() -> replay(otherId, "", OTHER_PASSWORD));
+            }
+            return result;
+        });
         Assertions.assertTrue(remembered.get("success").asBoolean(), remembered.toString());
 
         // Edit & replay: the edited event makes the handler fail
         final String edited = ok.get("json").asString().replace("devui-ok.txt", "devui-fail-edited.txt");
-        final JsonNode editedReplay = executeJsonRPCMethod("replay",
-                Map.of("id", okId, "editedJson", edited, "confirmed", false, "password", ""));
+        final JsonNode editedReplay = retryReplay(() -> replay(okId, edited, ""));
+        Assertions.assertTrue(editedReplay.get("success").asBoolean(), editedReplay.toString());
         final String editedId = editedReplay.get("id").asString();
         final JsonNode editedEvent = awaitEvent(e -> e.get("id").asString().equals(editedId)
                 && !e.get("status").asString().equals("PENDING"));
@@ -167,8 +171,7 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
         Assertions.assertTrue(editedEvent.get("error").asString().contains("devui-fail-edited.txt"));
 
         // Invalid JSON is rejected
-        final JsonNode invalid = executeJsonRPCMethod("replay",
-                Map.of("id", okId, "editedJson", "{ not json", "confirmed", false, "password", ""));
+        final JsonNode invalid = replay(okId, "{ not json", "");
         Assertions.assertFalse(invalid.get("success").asBoolean());
 
         // Events survive a hot reload
@@ -179,6 +182,30 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
         HTTP.send(HttpRequest.newBuilder(URI.create("http://localhost:8080/")).build(),
                 HttpResponse.BodyHandlers.discarding());
         Assertions.assertEquals(before, executeJsonRPCMethod("getEvents").size());
+    }
+
+    private JsonNode replay(String id, String editedJson, String password) throws Exception {
+        return executeJsonRPCMethod("replay",
+                Map.of("id", id, "editedJson", editedJson, "confirmed", false, "password", password));
+    }
+
+    /**
+     * Repeats a replay expected to succeed if no temporary app password could be
+     * created: the Nextcloud dev service (SQLite) sporadically answers with HTTP
+     * 500 under load.
+     */
+    private static JsonNode retryReplay(Callable<JsonNode> replay) throws Exception {
+        JsonNode result = replay.call();
+        for (int retry = 1; retry <= MAX_REPLAY_RETRIES && isAppPasswordFailure(result); retry++) {
+            Thread.sleep(1000L * retry);
+            result = replay.call();
+        }
+        return result;
+    }
+
+    private static boolean isAppPasswordFailure(JsonNode result) {
+        return !result.get("success").asBoolean()
+                && result.get("message").asString().startsWith("Could not create a temporary app password");
     }
 
     private void upload(String name) throws Exception {
