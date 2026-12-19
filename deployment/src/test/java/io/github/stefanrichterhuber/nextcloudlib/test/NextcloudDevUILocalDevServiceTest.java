@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.function.Predicate;
 
+import org.jboss.logging.Logger;
 import org.jboss.shrinkwrap.api.ShrinkWrap;
 import org.jboss.shrinkwrap.api.asset.StringAsset;
 import org.jboss.shrinkwrap.api.spec.JavaArchive;
@@ -45,6 +46,7 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
                             nextcloud.webhook.cleanup-auth-tokens=true
                             """), "application.properties"));
 
+    private static final Logger LOG = Logger.getLogger(NextcloudDevUILocalDevServiceTest.class);
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final String OTHER_USER = "devui-user";
     private static final String OTHER_PASSWORD = "Dev-UI-Test-Passw0rd-2026";
@@ -219,8 +221,27 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
                 .header("Authorization", basicAuth(user, password))
                 .PUT(HttpRequest.BodyPublishers.ofString("Dev UI test"))
                 .build();
-        final HttpResponse<Void> response = HTTP.send(request, HttpResponse.BodyHandlers.discarding());
-        Assertions.assertTrue(response.statusCode() < 300, "Upload failed with HTTP " + response.statusCode());
+        final HttpResponse<String> response = sendToNextcloud(request);
+        Assertions.assertTrue(response.statusCode() < 300,
+                "Upload failed with HTTP " + response.statusCode() + ": " + response.body());
+    }
+
+    /**
+     * Sends a request to the Nextcloud dev service and repeats it on server errors
+     * (HTTP 5xx), which occur sporadically shortly after its start and under load.
+     * The errors are logged, since only the body tells the reason.
+     */
+    private static HttpResponse<String> sendToNextcloud(HttpRequest request) throws Exception {
+        final long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (true) {
+            final HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 500 || System.nanoTime() > deadline) {
+                return response;
+            }
+            LOG.warnf("%s %s failed with HTTP %d, trying again: %s", request.method(), request.uri(),
+                    response.statusCode(), response.body());
+            Thread.sleep(1000);
+        }
     }
 
     /**
@@ -236,8 +257,10 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-        final HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-        Assertions.assertTrue(response.statusCode() < 300 && response.body().contains("<statuscode>100</statuscode>"),
+        final HttpResponse<String> response = sendToNextcloud(request);
+        // 102: user already exists, i.e. was created by a request answered with an error
+        Assertions.assertTrue(response.statusCode() < 300 && (response.body().contains("<statuscode>100</statuscode>")
+                || response.body().contains("<statuscode>102</statuscode>")),
                 "Creating user failed: " + response.body());
     }
 
