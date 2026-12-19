@@ -77,10 +77,12 @@ Version 4.x requires Quarkus 4. Keep using 3.x with Quarkus 3.
   `null`.
 * **Apache Tika 4**: the extension depends on `tika-encoding-detector-icu4j` instead of
   `tika-parser-text-module`. Add the latter to your project if you used it transitively.
-* **Running code with other credentials**: `CredentialsAwareRequestScopedExecutor`, `RequestScopedExecutor` and the
-  injectable executors of `CredentialsAwareRequestScopedExecutorProvider` are replaced by
-  `NextcloudCredentialsContext` (see [Running code with other credentials](#running-code-with-other-credentials)):
+* **Running code with other credentials**: `CredentialsAwareRequestScopedExecutor` (including the injectable ones) and
+  `RequestScopedExecutor` still work, but are deprecated in favor of `NextcloudCredentialsContext`
+  (see [Running code with other credentials](#running-code-with-other-credentials)):
   `new CredentialsAwareRequestScopedExecutor(pool, creds)` becomes `NextcloudCredentialsContext.executor(pool, creds)`.
+  `CredentialsAwareRequestScopedExecutor` now runs every task in a new request context, even if one is already active
+  on the thread. Request scoped state of the caller is therefore not visible in the task.
 * **`NextcloudAuthProvider.setCredentials` is removed**: providers only supply the default credentials. Remove the
   method from your own implementations and bind credentials with `NextcloudCredentialsContext` instead.
 

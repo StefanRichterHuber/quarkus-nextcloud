@@ -24,6 +24,7 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NoopNextcloudEven
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NoopNextcloudExAppStateTracker;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.events.FilterExpressionProducer;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.exapp.ExAppApiRestClient;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.util.CredentialsAwareRequestScopedExecutorProvider;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.AdditionalIndexedClassesBuildItem;
@@ -91,6 +92,7 @@ class NextcloudlibProcessor {
      * @return the additional-bean build item
      */
     @BuildStep
+    @SuppressWarnings("deprecation") // CredentialsAwareRequestScopedExecutorProvider
     AdditionalBeanBuildItem additionalBeans() {
         return AdditionalBeanBuildItem.builder() //
                 .addBeanClass(NextcloudCalendarService.class)
@@ -109,6 +111,8 @@ class NextcloudlibProcessor {
                 // Return the credentials bound by NextcloudCredentialsContext
                 .addBeanClass(BoundCredentialsDecorator.class)
                 .addBeanClass(BoundAdminCredentialsDecorator.class)
+                // Deprecated, for existing code only
+                .addBeanClass(CredentialsAwareRequestScopedExecutorProvider.class)
                 .build();
     }
 }
