@@ -77,6 +77,13 @@
             <artifactId>ez-vcard</artifactId>
             <version>0.12.2</version>
         </dependency>
+        <!-- Transitive dependency of ez-vcard, which still uses the vulnerable 2.3.34 (path
+             traversal). Direct dependency, so that applications get the fixed version, too -->
+        <dependency>
+            <groupId>org.freemarker</groupId>
+            <artifactId>freemarker</artifactId>
+            <version>2.3.35</version>
+        </dependency>
         <dependency>
             <groupId>com.github.lookfirst</groupId>
             <artifactId>sardine</artifactId>
