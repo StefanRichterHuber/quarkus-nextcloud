@@ -5,7 +5,8 @@ name: Native tests
 
 on:
   push:
-    branches: [main]
+    # main and the legacy branches, e.g. 3.x
+    branches: [main, '[0-9]+.x']
   pull_request:
   workflow_dispatch:
 
