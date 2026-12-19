@@ -137,6 +137,8 @@ jobs:
       - name: Build, test and sign
         # Deploys into a local staging repository only; it is verified and uploaded below.
         # The integration-tests profile is not enabled, so only runtime and deployment are released.
+        # Failed tests are repeated with a new Nextcloud container, which sporadically answers with
+        # server errors on the runners.
         env:
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
@@ -144,6 +146,7 @@ jobs:
           mvn -B -P release
           -Dgpg.signer=bc
           -Dgpg.keyFingerprint=$SIGNING_KEY_FINGERPRINT
+          -Dsurefire.rerunFailingTestsCount=2
           -DaltDeploymentRepository=staging::file://$GITHUB_WORKSPACE/target/staging-deploy
           deploy
 
