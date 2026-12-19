@@ -13,8 +13,10 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 import org.eclipse.microprofile.config.Config;
@@ -26,8 +28,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-import io.github.stefanrichterhuber.nextcloudlib.runtime.NextcloudUserService;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.auth.NextcloudCredentialsContext;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.clients.NextcloudRestClient;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.clients.NextcloudRestClient.GetAppPasswordResult;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudDevEventStore.Entry;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudDevEventStore.EventSnapshot;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.devui.NextcloudEventTracker.CredentialSource;
@@ -39,14 +42,17 @@ import io.github.stefanrichterhuber.nextcloudlib.runtime.events.impl.NextcloudWe
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudEvent.Event;
 import io.github.stefanrichterhuber.nextcloudlib.runtime.models.NextcloudUserCredentials;
+import io.github.stefanrichterhuber.nextcloudlib.runtime.models.OCSMessage;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.InjectableInstance;
+import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.operators.multi.processors.BroadcastProcessor;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.WebApplicationException;
 
 /**
  * JSON-RPC service backing the Nextcloud Dev UI pages. Only registered in local
@@ -323,15 +329,16 @@ public class NextcloudDevUIJsonRpcService {
             try {
                 credentials = createTemporaryAppPassword(user, userPassword.get(), server);
             } catch (Exception e) {
+                // Says nothing about the password, so it is kept for the next attempt
                 LOG.errorf(e, "Failed to create temporary app password for user %s", user);
                 return failure("Failed to create a temporary app password for user '" + user + "': "
-                        + e.getMessage());
+                        + describe(e) + ". Please try again.");
             }
             if (credentials == null) {
-                // Most likely a wrong password: forget it and ask again
+                // Wrong password: forget it and ask again
                 enteredPasswords.remove(user);
-                return passwordRequired(user, "Could not create a temporary app password for user '" + user
-                        + "'. Is the password correct?");
+                return passwordRequired(user, "Nextcloud rejected the password of user '" + user
+                        + "'. Enter the correct password.");
             }
             source = CredentialSource.TEMPORARY;
         } else {
@@ -456,9 +463,8 @@ public class NextcloudDevUIJsonRpcService {
      * @param user     Login name of the user
      * @param password Password of the user
      * @param server   Nextcloud server url
-     * @return Temporary credentials or null if Nextcloud refused to create one
-     *         (e.g. wrong password)
-     * @throws Exception if the call failed
+     * @return Temporary credentials or null if Nextcloud rejected the password
+     * @throws Exception if the call failed for any other reason, e.g. a server error
      */
     private static NextcloudUserCredentials createTemporaryAppPassword(String user, String password, String server)
             throws Exception {
@@ -466,12 +472,54 @@ public class NextcloudDevUIJsonRpcService {
                 NextcloudUserCredentials.Mode.APP_PASSWORD);
         final ScheduledExecutorService executorService = Arc.container().select(ScheduledExecutorService.class)
                 .get();
-        final NextcloudUserService userService = Arc.container().select(NextcloudUserService.class).get();
-        // Run as the user, so the app password is created for it
-        return CompletableFuture
-                .supplyAsync(() -> userService.getAppPassword(REPLAY_APP_PASSWORD_NAME),
-                        NextcloudCredentialsContext.executor(executorService, login))
-                .get(30, TimeUnit.SECONDS);
+        // NextcloudUserService.getAppPassword returns null for all errors, so it cannot
+        // be used to recognize a wrong password
+        final NextcloudRestClient client = QuarkusRestClientBuilder.newBuilder()
+                .baseUri(URI.create(server))
+                .followRedirects(true)
+                .build(NextcloudRestClient.class);
+        final OCSMessage<GetAppPasswordResult> result;
+        try {
+            // Run as the user, so the app password is created for it
+            result = CompletableFuture
+                    .supplyAsync(() -> client.getAppPassword(REPLAY_APP_PASSWORD_NAME),
+                            NextcloudCredentialsContext.executor(executorService, login))
+                    .get(30, TimeUnit.SECONDS);
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof WebApplicationException wae && isRejected(wae.getResponse().getStatus())) {
+                LOG.debugf(wae, "Nextcloud rejected the password of user %s", user);
+                return null;
+            }
+            throw e;
+        }
+        if (!result.isOk() || result.ocs().data() == null) {
+            throw new IllegalStateException("Unexpected response of Nextcloud: "
+                    + (result.ocs() != null ? result.ocs().meta() : null));
+        }
+        return new NextcloudUserCredentials(user, result.ocs().data().apppassword(), server,
+                NextcloudUserCredentials.Mode.APP_PASSWORD);
+    }
+
+    /**
+     * 401: wrong password, 403: an app password was entered, which is not allowed to
+     * create further app passwords
+     */
+    private static boolean isRejected(int httpStatus) {
+        return httpStatus == 401 || httpStatus == 403;
+    }
+
+    /**
+     * Short description of the error for the Dev UI
+     */
+    private static String describe(Exception e) {
+        final Throwable cause = e instanceof ExecutionException && e.getCause() != null ? e.getCause() : e;
+        if (cause instanceof WebApplicationException wae) {
+            return "Nextcloud answered with HTTP " + wae.getResponse().getStatus();
+        }
+        if (cause instanceof TimeoutException) {
+            return "Nextcloud did not answer in time";
+        }
+        return cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName();
     }
 
     private static Map<String, Object> passwordRequired(String user, String message) {

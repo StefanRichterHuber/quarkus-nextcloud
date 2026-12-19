@@ -158,14 +158,7 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
         assertNoReplayAppPasswordLeft(OTHER_USER);
 
         // The entered password is kept for further replays
-        final JsonNode remembered = retryReplay(OTHER_USER, () -> {
-            final JsonNode result = replay(otherId, "", "");
-            if (isAppPasswordFailure(result)) {
-                // The password was forgotten: enter it again for the next attempt
-                retryReplay(OTHER_USER, () -> replay(otherId, "", OTHER_PASSWORD));
-            }
-            return result;
-        });
+        final JsonNode remembered = retryReplay(OTHER_USER, () -> replay(otherId, "", ""));
         Assertions.assertTrue(remembered.get("success").asBoolean(), remembered.toString());
 
         // Edit & replay: the edited event makes the handler fail
@@ -216,7 +209,7 @@ public class NextcloudDevUILocalDevServiceTest extends DevUIJsonRPCTest {
 
     private static boolean isAppPasswordFailure(JsonNode result) {
         return !result.get("success").asBoolean()
-                && result.get("message").asString().startsWith("Could not create a temporary app password");
+                && result.get("message").asString().startsWith("Failed to create a temporary app password");
     }
 
     private void upload(String name) throws Exception {
