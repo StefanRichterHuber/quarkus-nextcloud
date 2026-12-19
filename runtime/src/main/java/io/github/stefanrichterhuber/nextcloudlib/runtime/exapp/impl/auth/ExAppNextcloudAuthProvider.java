@@ -19,7 +19,7 @@ import jakarta.inject.Inject;
  * and the shared {@code app.secret}).
  *
  * <p>
- * Registered as a {@link DefaultBean} with a priority 1000 above the standard
+ * Registered as a {@link jakarta.enterprise.inject.Reserve} with a priority 1000 above the standard
  * config-based provider, so it wins the CDI resolution when ExApp mode is
  * active.
  * Requests of the AppAPI run with the credentials of the requesting user,
